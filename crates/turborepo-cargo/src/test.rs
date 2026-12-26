@@ -1,11 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use turbopath::{AbsoluteSystemPath, AbsoluteSystemPathBuf, IntoUnix};
-
-use super::{
-    contributor::*, layout::*, metadata::*, resolution::*, static_manifest::*, tasks::*, *,
-};
-use crate::{
+use turborepo_repository::{
     external_resolution::{ExternalResolutionData, ResolutionCompleteness},
     package_json::DependencyKind,
     relationships::Relationship,
@@ -14,6 +10,18 @@ use crate::{
         self, DiscoveredPackage, ProbeEnv, RepositoryContributor, ToolchainId, WorkspaceRoot,
     },
 };
+
+use super::{
+    contributor::*, layout::*, metadata::*, resolution::*, static_manifest::*, tasks::*, *,
+};
+
+#[test]
+fn cargo_domain_constants_are_stable() {
+    assert_eq!(RESOLUTION_DOMAIN.as_str(), "cargo");
+    assert_eq!(PRUNE_DOMAIN.as_str(), "cargo");
+    assert_eq!(CARGO_TOML, "Cargo.toml");
+    assert_eq!(CARGO_LOCK, "Cargo.lock");
+}
 
 #[test]
 fn full_metadata_discovers_only_workspace_members() {
@@ -1900,7 +1908,7 @@ async fn test_cargo_toolchain_falls_back_without_lockfile() {
         prune_domains[0]
             .plan(
                 &["app".to_string()],
-                &crate::prune_knowledge::PruneOptions::default()
+                &turborepo_repository::prune_knowledge::PruneOptions::default()
             )
             .is_err()
     );
@@ -2006,7 +2014,7 @@ async fn test_cargo_toolchain_emits_native_relationships() {
     let prune_plan = prune_domains[0]
         .plan(
             &["app".to_string()],
-            &crate::prune_knowledge::PruneOptions::default(),
+            &turborepo_repository::prune_knowledge::PruneOptions::default(),
         )
         .unwrap()
         .expect("a retained Cargo crate produces a prune plan");
@@ -2197,11 +2205,11 @@ fn task_context<'a>(
     root: &'a AbsoluteSystemPath,
     name: &str,
     directory: &'a str,
-) -> crate::package_graph::PackageTaskContext<'a> {
+) -> turborepo_repository::package_graph::PackageTaskContext<'a> {
     let kind = if directory.is_empty() {
-        crate::package_graph::PackageTaskContextKind::Aggregate
+        turborepo_repository::package_graph::PackageTaskContextKind::Aggregate
     } else {
-        crate::package_graph::PackageTaskContextKind::Package
+        turborepo_repository::package_graph::PackageTaskContextKind::Package
     };
     let cargo_kind = if directory.is_empty() {
         CargoPackageKind::Workspace
@@ -2224,18 +2232,18 @@ fn task_context<'a>(
         manifest_alters_output_layout: false,
     };
     let native_tasks = Some(native_tasks_for_package(&details, name));
-    let task_contract = (kind == crate::package_graph::PackageTaskContextKind::Package).then(|| {
-        crate::task_contracts::ScopeTaskContract::derived(
+    let task_contract = (kind == turborepo_repository::package_graph::PackageTaskContextKind::Package).then(|| {
+        turborepo_repository::task_contracts::ScopeTaskContract::derived(
             ToolchainId::RUST,
             None,
             std::collections::BTreeMap::new(),
             std::collections::BTreeMap::new(),
         )
         .with_dependency_source_inputs(
-            crate::task_contracts::DependencySourceInputs::Include,
+            turborepo_repository::task_contracts::DependencySourceInputs::Include,
         )
     });
-    crate::package_graph::PackageTaskContext::new_for_test_with_native_tasks(
+    turborepo_repository::package_graph::PackageTaskContext::new_for_test_with_native_tasks(
         name.into(),
         root,
         turbopath::AnchoredSystemPath::new(directory).unwrap(),
@@ -2251,17 +2259,17 @@ fn os_args(args: &[&str]) -> Vec<std::ffi::OsString> {
 }
 
 fn resolve_cargo_cmd(
-    context: &crate::package_graph::PackageTaskContext<'_>,
+    context: &turborepo_repository::package_graph::PackageTaskContext<'_>,
     task: &str,
     pass_through_args: Option<&[String]>,
     override_command: Option<&[String]>,
-) -> Option<crate::toolchain::TaskCommand> {
+) -> Option<turborepo_repository::toolchain::TaskCommand> {
     let cargo_binary = override_command
         .is_none()
         .then(|| which::which("cargo").ok())
         .flatten();
     if let Some(native_task) = context.native_tasks().get(task) {
-        return crate::native_tasks::resolve_task_command(
+        return turborepo_repository::native_tasks::resolve_task_command(
             context,
             native_task,
             None,
@@ -2275,7 +2283,7 @@ fn resolve_cargo_cmd(
     let override_command = override_command?;
     let serial_group = (override_command.first().map(String::as_str) == Some("cargo"))
         .then(|| "cargo".to_string());
-    crate::toolchain::override_task_command(
+    turborepo_repository::toolchain::override_task_command(
         context,
         override_command,
         pass_through_args,
@@ -2409,23 +2417,23 @@ async fn test_cargo_task_commands() {
 
     assert_eq!(
         app_build.entrypoint(),
-        Some(crate::task_contracts::TaskEntrypoint::Preferred)
+        Some(turborepo_repository::task_contracts::TaskEntrypoint::Preferred)
     );
     assert_eq!(
         library_build.entrypoint(),
-        Some(crate::task_contracts::TaskEntrypoint::Candidate)
+        Some(turborepo_repository::task_contracts::TaskEntrypoint::Candidate)
     );
     assert_eq!(
         workspace_build.entrypoint(),
-        Some(crate::task_contracts::TaskEntrypoint::Excluded)
+        Some(turborepo_repository::task_contracts::TaskEntrypoint::Excluded)
     );
     assert_eq!(
         workspace_context.native_tasks().get("test").unwrap().contract().entrypoint(),
-        Some(crate::task_contracts::TaskEntrypoint::PreferredOnly)
+        Some(turborepo_repository::task_contracts::TaskEntrypoint::PreferredOnly)
     );
     assert_eq!(
         workspace_context.native_tasks().get("format").unwrap().contract().entrypoint(),
-        Some(crate::task_contracts::TaskEntrypoint::PreferredOnly)
+        Some(turborepo_repository::task_contracts::TaskEntrypoint::PreferredOnly)
     );
 }
 
@@ -2712,31 +2720,31 @@ async fn test_cargo_derived_task_io() {
 
     let custom_toolchain = ToolchainId::new("custom-cargo-producer");
     let custom_dependency =
-        crate::package_graph::PackageTaskContext::new_for_test_with_native_tasks(
+        turborepo_repository::package_graph::PackageTaskContext::new_for_test_with_native_tasks(
             "custom-dep".into(),
             &root,
             turbopath::AnchoredSystemPath::new("crates/custom-dep").unwrap(),
-            crate::package_graph::PackageTaskContextKind::Package,
+            turborepo_repository::package_graph::PackageTaskContextKind::Package,
             Some(&custom_toolchain),
             None,
             Some(
-                crate::task_contracts::ScopeTaskContract::derived(
+                turborepo_repository::task_contracts::ScopeTaskContract::derived(
                     custom_toolchain.clone(),
                     None,
                     std::collections::BTreeMap::new(),
                     std::collections::BTreeMap::new(),
                 )
                 .with_dependency_source_inputs(
-                    crate::task_contracts::DependencySourceInputs::Include,
+                    turborepo_repository::task_contracts::DependencySourceInputs::Include,
                 ),
             ),
         );
     let unclassified_rust_dependency =
-        crate::package_graph::PackageTaskContext::new_for_test_with_native_tasks(
+        turborepo_repository::package_graph::PackageTaskContext::new_for_test_with_native_tasks(
             "rust-by-id-only".into(),
             &root,
             turbopath::AnchoredSystemPath::new("crates/rust-by-id-only").unwrap(),
-            crate::package_graph::PackageTaskContextKind::Package,
+            turborepo_repository::package_graph::PackageTaskContextKind::Package,
             Some(&ToolchainId::RUST),
             None,
             None,
@@ -2767,22 +2775,22 @@ async fn test_cargo_derived_task_io() {
         toolchain::DerivedInputSafety::Untracked
     );
     let excluded_dependency =
-        crate::package_graph::PackageTaskContext::new_for_test_with_native_tasks(
+        turborepo_repository::package_graph::PackageTaskContext::new_for_test_with_native_tasks(
             "generated-scope".into(),
             &root,
             turbopath::AnchoredSystemPath::new("generated/scope").unwrap(),
-            crate::package_graph::PackageTaskContextKind::Package,
+            turborepo_repository::package_graph::PackageTaskContextKind::Package,
             Some(&custom_toolchain),
             None,
             Some(
-                crate::task_contracts::ScopeTaskContract::derived(
+                turborepo_repository::task_contracts::ScopeTaskContract::derived(
                     custom_toolchain.clone(),
                     None,
                     std::collections::BTreeMap::new(),
                     std::collections::BTreeMap::new(),
                 )
                 .with_dependency_source_inputs(
-                    crate::task_contracts::DependencySourceInputs::Exclude,
+                    turborepo_repository::task_contracts::DependencySourceInputs::Exclude,
                 ),
             ),
         );
