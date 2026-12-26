@@ -9275,7 +9275,6 @@ dependencies = [
  "tokio",
  "tracing",
  "turbopath",
- "turborepo-config",
  "turborepo-env",
  "turborepo-graph-utils",
  "turborepo-lockfiles",

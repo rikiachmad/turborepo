@@ -862,6 +862,9 @@ impl RunBuilder {
             turbo_json_loader
                 .load(&PackageName::Root)
                 .map_err(turborepo_config::Error::from)?
+                .ok_or(turborepo_config::Error::from(
+                    turborepo_turbo_json::Error::NoTurboJSON,
+                ))?
                 .clone()
         };
 
