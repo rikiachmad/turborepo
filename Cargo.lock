@@ -9324,6 +9324,7 @@ dependencies = [
  "temp-env",
  "tempfile",
  "tokio",
+ "turborepo-ci",
  "turborepo-cli",
  "turborepo-run",
  "turborepo-run-summary",
