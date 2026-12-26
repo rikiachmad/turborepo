@@ -8947,6 +8947,7 @@ dependencies = [
  "turborepo-hash",
  "turborepo-log",
  "turborepo-stdio",
+ "turborepo-types",
  "which",
 ]
 
@@ -9223,6 +9224,7 @@ dependencies = [
  "turborepo-graph-utils",
  "turborepo-lockfiles",
  "turborepo-repository",
+ "turborepo-scm",
  "turborepo-spanned",
  "turborepo-stdio",
  "turborepo-task-id",
